@@ -43,7 +43,7 @@ The product API is available at `/graphql`; a GraphiQL explorer is served by `GE
 The frontend uses operation-based GraphQL types generated with the client preset. Refresh them from a running API with:
 
 ```bash
-cd ../../prototypes/riftr-linear-github
+cd ../frontend
 npm run generate:api
 ```
 
