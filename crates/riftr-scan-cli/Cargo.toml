@@ -1,0 +1,29 @@
+[package]
+name = "riftr-scan-cli"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+description = "CLI: scan a repo's default branch into a producer/consumer graph"
+
+[[bin]]
+name = "riftr-scan"
+path = "src/main.rs"
+
+[dependencies]
+riftr-scan-orchestrate = { workspace = true }
+riftr-scan-model = { workspace = true }
+riftr-scan-store = { workspace = true }
+riftr-scan-link = { workspace = true }
+serde_json.workspace = true
+anyhow.workspace = true
+
+# The shipped binary scans every language an extractor exists for. New languages
+# join `default` as they land.
+[features]
+default = ["rust", "go", "typescript", "javascript", "python"]
+rust = ["riftr-scan-orchestrate/rust"]
+go = ["riftr-scan-orchestrate/go"]
+typescript = ["riftr-scan-orchestrate/typescript"]
+javascript = ["riftr-scan-orchestrate/javascript"]
+python = ["riftr-scan-orchestrate/python"]

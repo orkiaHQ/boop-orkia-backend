@@ -1,0 +1,4 @@
+target/
+.env
+.orkia-dev-token-key
+.DS_Store

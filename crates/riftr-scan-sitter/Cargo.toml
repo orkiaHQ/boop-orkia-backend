@@ -1,0 +1,23 @@
+[package]
+name = "riftr-scan-sitter"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+description = "Shared tree-sitter base: all-language grammars behind cargo features"
+
+[dependencies]
+tree-sitter.workspace = true
+tree-sitter-rust = { workspace = true, optional = true }
+tree-sitter-typescript = { workspace = true, optional = true }
+tree-sitter-javascript = { workspace = true, optional = true }
+tree-sitter-python = { workspace = true, optional = true }
+tree-sitter-go = { workspace = true, optional = true }
+
+[features]
+default = []
+rust = ["dep:tree-sitter-rust"]
+typescript = ["dep:tree-sitter-typescript"] # provides both TypeScript and TSX
+javascript = ["dep:tree-sitter-javascript"]
+python = ["dep:tree-sitter-python"]
+go = ["dep:tree-sitter-go"]

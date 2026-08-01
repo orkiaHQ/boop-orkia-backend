@@ -1,0 +1,16 @@
+[package]
+name = "orkia-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+axum.workspace = true
+orkia-api.workspace = true
+orkia-application.workspace = true
+orkia-infrastructure.workspace = true
+orkia-migration.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

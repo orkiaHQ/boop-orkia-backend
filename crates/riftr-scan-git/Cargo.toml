@@ -1,0 +1,10 @@
+[package]
+name = "riftr-scan-git"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+description = "Read-only git access behind a GitRepo trait (subprocess, no libgit2)"
+
+[dependencies]
+thiserror.workspace = true

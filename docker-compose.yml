@@ -1,0 +1,35 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: orkia
+      POSTGRES_PASSWORD: orkia
+      POSTGRES_DB: orkia
+    ports:
+      - "5438:5432"
+    volumes:
+      - orkia-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orkia"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+
+  nats:
+    image: nats:2.11-alpine
+    command: ["-js", "-sd", "/data", "-m", "8222"]
+    ports:
+      - "4223:4222"
+      - "8223:8222"
+    volumes:
+      - orkia-nats:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:8222/healthz"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+
+volumes:
+  orkia-postgres:
+  orkia-nats:
+

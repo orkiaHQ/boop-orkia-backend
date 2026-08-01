@@ -1,0 +1,27 @@
+[package]
+name = "riftr-pr-shape-engine"
+version.workspace = true
+edition.workspace = true
+license = "MIT"
+rust-version.workspace = true
+
+[lib]
+name = "pr_shape_engine"
+
+[lints.rust]
+warnings = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+hex.workspace = true
+thiserror.workspace = true
+schemars = "1"
+
+[dev-dependencies]
+pretty_assertions = "1"

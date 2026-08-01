@@ -1,0 +1,16 @@
+[package]
+name = "riftr-scan-store"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+description = "Content-addressed cache of per-file extraction facts for incremental scans"
+
+[dependencies]
+riftr-scan-extract = { workspace = true }
+serde.workspace = true
+serde_json.workspace = true
+riftr-scan-sha2 = { workspace = true }
+
+[dev-dependencies]
+riftr-scan-model = { workspace = true }

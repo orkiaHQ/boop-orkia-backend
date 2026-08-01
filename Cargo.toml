@@ -1,0 +1,92 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/domain",
+  "crates/application",
+  "crates/infrastructure",
+  "crates/api",
+  "crates/migration",
+  "crates/pr-shape-engine",
+  "crates/change-set-engine",
+  "crates/riftr-scan-cli",
+  "crates/riftr-scan-engine",
+  "crates/riftr-scan-extract",
+  "crates/riftr-scan-git",
+  "crates/riftr-scan-link",
+  "crates/riftr-scan-model",
+  "crates/riftr-scan-orchestrate",
+  "crates/riftr-scan-sitter",
+  "crates/riftr-scan-store",
+  "apps/server",
+  "apps/worker",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+rust-version = "1.85"
+
+[workspace.dependencies]
+orkia-domain = { path = "crates/domain" }
+orkia-application = { path = "crates/application" }
+orkia-infrastructure = { path = "crates/infrastructure" }
+orkia-api = { path = "crates/api" }
+orkia-migration = { path = "crates/migration" }
+riftr-pr-shape-engine = { path = "crates/pr-shape-engine" }
+riftr-change-set-engine = { path = "crates/change-set-engine" }
+riftr-scan-engine = { path = "crates/riftr-scan-engine" }
+riftr-scan-extract = { path = "crates/riftr-scan-extract", default-features = false }
+riftr-scan-git = { path = "crates/riftr-scan-git" }
+riftr-scan-link = { path = "crates/riftr-scan-link" }
+riftr-scan-model = { path = "crates/riftr-scan-model" }
+riftr-scan-orchestrate = { path = "crates/riftr-scan-orchestrate" }
+riftr-scan-sitter = { path = "crates/riftr-scan-sitter", default-features = false }
+riftr-scan-store = { path = "crates/riftr-scan-store" }
+
+anyhow = "1"
+async-nats = "0.50.0"
+async-graphql = { version = "7.2.1", default-features = false, features = ["chrono", "graphiql", "tracing", "uuid"] }
+async-graphql-axum = { version = "7.2.1", features = ["tracing"] }
+async-stream = "0.3"
+async-trait = "0.1"
+axum = { version = "0.8.9", features = ["macros"] }
+axum-extra = { version = "0.12.6", features = ["cookie"] }
+base64 = "0.23.0"
+chacha20poly1305 = "0.11.0"
+chrono = { version = "0.4", features = ["serde"] }
+config = "0.15.25"
+futures-util = "0.3"
+hex = "0.4"
+hmac = "0.13.0"
+jsonwebtoken = { version = "11.0.0", features = ["rust_crypto"] }
+rand = "0.10.2"
+rayon = "1"
+regex = "1"
+reqwest = { version = "0.13.4", default-features = false, features = ["json", "rustls"] }
+sea-orm = { version = "2.0.0", features = ["sqlx-postgres", "runtime-tokio-rustls", "macros", "with-chrono", "with-json", "with-uuid"] }
+sea-orm-migration = { version = "2.0.0", features = ["sqlx-postgres", "runtime-tokio-rustls", "with-chrono", "with-json", "with-uuid"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11.0"
+riftr-scan-sha2 = { package = "sha2", version = "0.10" }
+thiserror = "2"
+time = "0.3.54"
+tokio = { version = "1.53.1", features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
+tower-http = { version = "0.7.0", features = ["cors", "request-id", "trace"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+tree-sitter = "0.26.10"
+tree-sitter-go = "0.25.0"
+tree-sitter-javascript = "0.25.0"
+tree-sitter-python = "0.25.0"
+tree-sitter-rust = "0.24.2"
+tree-sitter-typescript = "0.23.2"
+url = "2"
+utoipa = { version = "5.5", features = ["axum_extras", "chrono", "uuid"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+
+[profile.release]
+lto = "thin"
+strip = "symbols"

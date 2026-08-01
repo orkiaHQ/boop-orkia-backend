@@ -1,0 +1,29 @@
+[package]
+name = "riftr-scan-orchestrate"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+description = "Scan many repositories in parallel, isolating per-repo failures"
+
+[dependencies]
+riftr-scan-engine = { workspace = true }
+riftr-scan-git = { workspace = true }
+riftr-scan-model = { workspace = true }
+riftr-scan-store = { workspace = true }
+rayon.workspace = true
+
+# Language support is forwarded to the engine. `default` is the same set the
+# shipped binary enables: this crate is the library entry point (`scan_many`),
+# and a consumer who adds it the ordinary way must not silently get a scanner
+# that speaks no language and returns an empty graph for every repository. A
+# build that deliberately narrows the set with `--no-default-features` is still
+# free to; a build that ends up with *none* is refused at scan time by
+# `riftr-scan-engine` rather than answered with an empty graph.
+[features]
+default = ["rust", "go", "typescript", "javascript", "python"]
+rust = ["riftr-scan-engine/rust"]
+go = ["riftr-scan-engine/go"]
+typescript = ["riftr-scan-engine/typescript"]
+javascript = ["riftr-scan-engine/javascript"]
+python = ["riftr-scan-engine/python"]

@@ -1,0 +1,20 @@
+[package]
+name = "riftr-scan-extract"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+description = "Per-language symbol/dependency extraction over tree-sitter ASTs"
+
+[dependencies]
+riftr-scan-sitter = { workspace = true }
+riftr-scan-model = { workspace = true }
+serde.workspace = true
+
+[features]
+default = ["rust"]
+rust = ["riftr-scan-sitter/rust"]
+typescript = ["riftr-scan-sitter/typescript"]
+javascript = ["riftr-scan-sitter/javascript"]
+python = ["riftr-scan-sitter/python"]
+go = ["riftr-scan-sitter/go"]

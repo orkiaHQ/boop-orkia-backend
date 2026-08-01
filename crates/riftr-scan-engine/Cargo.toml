@@ -1,0 +1,27 @@
+[package]
+name = "riftr-scan-engine"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+description = "Scan a repository's default branch into a producer/consumer graph"
+
+[dependencies]
+riftr-scan-git = { workspace = true }
+riftr-scan-extract = { workspace = true }
+riftr-scan-model = { workspace = true }
+riftr-scan-store = { workspace = true }
+rayon.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+# Languages the scan understands. `riftr-scan-extract` ships with none enabled
+# (default-features = false in the workspace); each feature here forwards to it,
+# so a consumer picks languages by enabling engine features. More land per phase.
+[features]
+default = ["rust"]
+rust = ["riftr-scan-extract/rust"]
+typescript = ["riftr-scan-extract/typescript"]
+javascript = ["riftr-scan-extract/javascript"]
+python = ["riftr-scan-extract/python"]
+go = ["riftr-scan-extract/go"]
