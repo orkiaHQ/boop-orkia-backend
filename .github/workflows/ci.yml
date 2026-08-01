@@ -1,0 +1,35 @@
+name: Verify backend
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: orkia
+          POSTGRES_PASSWORD: orkia
+          POSTGRES_DB: orkia
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U orkia -d orkia"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.97
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --check
+      - run: cargo test --workspace --locked
+        env:
+          ORKIA_TEST_DATABASE_URL: postgres://orkia:orkia@127.0.0.1:5432/orkia
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: git diff --check
