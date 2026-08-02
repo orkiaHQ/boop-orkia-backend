@@ -2,7 +2,7 @@
 set -euo pipefail
 
 backend_root=${0:A:h:h}
-frontend_root=${backend_root:h:h}/prototypes/riftr-linear-github
+frontend_root=${backend_root:h}/frontend
 github_env=${ORKIA_GITHUB_ENV:-/Users/killix/.config/riftr/github-apps/riftr-local-dev-killix/riftr.env}
 token_key_file=${ORKIA_TOKEN_KEY_FILE:-${backend_root}/.orkia-dev-token-key}
 
@@ -30,7 +30,7 @@ fi
 export ORKIA_DATABASE_URL=${ORKIA_DATABASE_URL:-postgres://orkia:orkia@127.0.0.1:5438/orkia}
 export ORKIA_NATS_URL=${ORKIA_NATS_URL:-nats://127.0.0.1:4223}
 export ORKIA_BIND_ADDR=${ORKIA_BIND_ADDR:-127.0.0.1:8080}
-export ORKIA_FRONTEND_URL=${ORKIA_FRONTEND_URL:-http://localhost:4174}
+export ORKIA_FRONTEND_URL=${ORKIA_FRONTEND_URL:-http://localhost:14173}
 export ORKIA_PUBLIC_URL=${ORKIA_PUBLIC_URL:-http://localhost:8080}
 export ORKIA_COOKIE_SECURE=false
 export ORKIA_GITHUB_APP_ID=${RIFTR__GITHUB__APP_ID}
@@ -60,7 +60,7 @@ cargo run -p orkia-server &
 child_pids+=($!)
 cargo run -p orkia-worker &
 child_pids+=($!)
-(cd ${frontend_root} && npm run dev -- --host 127.0.0.1 --port 4174) &
+(cd ${frontend_root} && npm run dev -- --host 127.0.0.1 --port 14173) &
 child_pids+=($!)
 
 print "Orkia frontend: ${ORKIA_FRONTEND_URL}"
