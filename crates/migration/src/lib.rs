@@ -8,6 +8,7 @@ mod m20260731_000005_user_profile_revisions;
 mod m20260801_000006_pull_request_shapes;
 mod m20260801_000007_pull_request_commits;
 mod m20260801_000008_code_analysis_and_change_sets;
+mod m20260802_000009_canonical_changesets;
 
 pub struct Migrator;
 
@@ -23,6 +24,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20260801_000006_pull_request_shapes::Migration),
             Box::new(m20260801_000007_pull_request_commits::Migration),
             Box::new(m20260801_000008_code_analysis_and_change_sets::Migration),
+            Box::new(m20260802_000009_canonical_changesets::Migration),
         ]
     }
 }

@@ -196,6 +196,30 @@ pub struct WebhookEnvelope {
     pub checksum: String,
 }
 
+/// Stable actor identity carried by a CLI-signed ChangeSet submission.
+/// Authentication/authorization is still performed by the API session or
+/// service token; this identity is the cryptographic provenance of the wire
+/// document.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct ChangeSetSigner {
+    pub id: Uuid,
+    pub display_name: String,
+    pub public_key: String,
+}
+
+/// Signed, content-free delivery envelope emitted by the Git-native CLI.
+/// `payload_base64` is the exact UTF-8 JSON bytes covered by `signature`.
+/// Git patches never cross this boundary: the payload contains only durable
+/// ChangeSet identities, revisions, dependencies and signed proof refs.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct ChangeSetSubmission {
+    pub wire_version: u16,
+    pub submission_id: Uuid,
+    pub signer: ChangeSetSigner,
+    pub payload_base64: String,
+    pub signature: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OutboxMessage {
     pub id: Uuid,

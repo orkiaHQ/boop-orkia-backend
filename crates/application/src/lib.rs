@@ -48,6 +48,21 @@ pub trait OrkiaStore: Send + Sync {
     async fn repository_operations(&self, viewer_id: Uuid, id: Uuid) -> Result<Value>;
     async fn pull_request_shape(&self, viewer_id: Uuid, pull_request_id: Uuid) -> Result<Value>;
     async fn repository_change_sets(&self, viewer_id: Uuid, repository_id: Uuid) -> Result<Value>;
+    async fn submit_changeset(
+        &self,
+        viewer_id: Option<Uuid>,
+        submission: orkia_domain::ChangeSetSubmission,
+    ) -> Result<Value>;
+    async fn canonical_changeset(
+        &self,
+        viewer_id: Option<Uuid>,
+        changeset_id: Uuid,
+    ) -> Result<Value>;
+    async fn repository_canonical_changesets(
+        &self,
+        viewer_id: Option<Uuid>,
+        repository_id: Uuid,
+    ) -> Result<Value>;
     async fn repository_analysis(&self, viewer_id: Uuid, repository_id: Uuid) -> Result<Value>;
     async fn request_repository_sync(&self, viewer_id: Uuid, id: Uuid) -> Result<()>;
     async fn create_issue(

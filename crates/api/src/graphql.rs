@@ -165,6 +165,38 @@ impl QueryRoot {
         ))
     }
 
+    async fn canonical_change_set(
+        &self,
+        ctx: &Context<'_>,
+        changeset_id: Uuid,
+    ) -> Result<Json<Value>> {
+        let viewer = required_viewer(ctx)?;
+        Ok(Json(
+            state(ctx)?
+                .service
+                .store()
+                .canonical_changeset(Some(viewer.id), changeset_id)
+                .await
+                .map_err(gql_error)?,
+        ))
+    }
+
+    async fn repository_canonical_change_sets(
+        &self,
+        ctx: &Context<'_>,
+        repository_id: Uuid,
+    ) -> Result<Json<Value>> {
+        let viewer = required_viewer(ctx)?;
+        Ok(Json(
+            state(ctx)?
+                .service
+                .store()
+                .repository_canonical_changesets(Some(viewer.id), repository_id)
+                .await
+                .map_err(gql_error)?,
+        ))
+    }
+
     async fn repository_analysis(
         &self,
         ctx: &Context<'_>,

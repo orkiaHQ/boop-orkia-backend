@@ -1,11 +1,14 @@
 use crate::{TokenCipher, crypto::sha256_hex};
 use async_trait::async_trait;
+use base64::{Engine, engine::general_purpose::STANDARD_NO_PAD};
 use chrono::{Duration, Utc};
+use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use orkia_application::OrkiaStore;
 use orkia_domain::{
-    ApproveGate, Comment, CreateComment, CreateGatePolicy, CreateGateRun, CreateIssue, CreateVouch,
-    FeedEntry, GateRun, InboxItem, Issue, OAuthIdentity, OrkiaError, OutboxMessage, Repository,
-    ResolveConflict, Result, SessionGrant, SyncConflict, UpdateInboxItem, Viewer, WebhookEnvelope,
+    ApproveGate, ChangeSetSubmission, Comment, CreateComment, CreateGatePolicy, CreateGateRun,
+    CreateIssue, CreateVouch, FeedEntry, GateRun, InboxItem, Issue, OAuthIdentity, OrkiaError,
+    OutboxMessage, Repository, ResolveConflict, Result, SessionGrant, SyncConflict,
+    UpdateInboxItem, Viewer, WebhookEnvelope,
 };
 use sea_orm::{
     ConnectionTrait, Database, DatabaseConnection, DbBackend, QueryResult, Statement,
@@ -1076,6 +1079,178 @@ impl OrkiaStore for PostgresStore {
         crate::change_sets::for_repository(&self.db, viewer_id, repository_id).await
     }
 
+    async fn submit_changeset(
+        &self,
+        viewer_id: Option<Uuid>,
+        submission: ChangeSetSubmission,
+    ) -> Result<Value> {
+        let (payload, payload_sha256) = verify_changeset_submission(&submission)?;
+        let changeset_id = payload_uuid(&payload, "changeset_id")?;
+        let revision = payload
+            .get("revision")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| OrkiaError::Validation("ChangeSet revision is required".into()))?
+            as i32;
+        let coordinator_repository_id = payload_uuid(&payload, "coordinator_repository_id")?;
+        let stack_repositories = payload
+            .get("stacks")
+            .and_then(Value::as_array)
+            .ok_or_else(|| OrkiaError::Validation("ChangeSet stacks are required".into()))?
+            .iter()
+            .map(|stack| {
+                stack
+                    .get("repository_id")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| OrkiaError::Validation("each stack needs repository_id".into()))?
+                    .parse::<Uuid>()
+                    .map_err(|_| OrkiaError::Validation("invalid stack repository_id".into()))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        if stack_repositories.is_empty() {
+            return Err(OrkiaError::Validation(
+                "a ChangeSet must contain at least one stack".into(),
+            ));
+        }
+        let mut repositories = stack_repositories;
+        repositories.push(coordinator_repository_id);
+        repositories.sort_unstable();
+        repositories.dedup();
+        for repository_id in repositories {
+            let exists = self
+                .db
+                .query_one_raw(stmt(
+                    "SELECT id FROM repositories WHERE id = $1",
+                    vec![repository_id.into()],
+                ))
+                .await
+                .map_err(OrkiaError::internal)?
+                .is_some();
+            if !exists {
+                return Err(OrkiaError::NotFound);
+            }
+            if let Some(viewer_id) = viewer_id {
+                self.authorize_repository(viewer_id, repository_id).await?;
+            }
+        }
+        let existing = self
+            .db
+            .query_one_raw(stmt(
+                "SELECT payload, payload_sha256, status, revision FROM canonical_changesets WHERE changeset_id = $1 AND revision = $2",
+                vec![changeset_id.into(), revision.into()],
+            ))
+            .await
+            .map_err(OrkiaError::internal)?;
+        if let Some(row) = existing {
+            let stored_sha: String = get(&row, "payload_sha256")?;
+            if stored_sha != payload_sha256 {
+                return Err(OrkiaError::Conflict);
+            }
+            return Ok(json!({
+                "changeset_id": changeset_id,
+                "revision": revision,
+                "status": get::<String>(&row, "status")?,
+                "idempotent": true,
+                "payload": get::<Value>(&row, "payload")?,
+            }));
+        }
+        let status = payload
+            .get("status")
+            .and_then(Value::as_str)
+            .unwrap_or("proposed");
+        self.db
+            .execute_raw(stmt(
+                "INSERT INTO canonical_changesets (changeset_id, revision, submission_id, coordinator_repository_id, signer_id, signer_public_key, payload_base64, payload_sha256, signature, payload, status, submitted_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
+                vec![
+                    changeset_id.into(),
+                    revision.into(),
+                    submission.submission_id.into(),
+                    coordinator_repository_id.into(),
+                    submission.signer.id.into(),
+                    submission.signer.public_key.into(),
+                    submission.payload_base64.into(),
+                    payload_sha256.into(),
+                    submission.signature.into(),
+                    payload.clone().into(),
+                    status.into(),
+                    viewer_id.into(),
+                ],
+            ))
+            .await
+            .map_err(OrkiaError::internal)?;
+        Ok(json!({
+            "changeset_id": changeset_id,
+            "revision": revision,
+            "status": status,
+            "idempotent": false,
+            "payload": payload,
+        }))
+    }
+
+    async fn canonical_changeset(
+        &self,
+        viewer_id: Option<Uuid>,
+        changeset_id: Uuid,
+    ) -> Result<Value> {
+        let row = self
+            .db
+            .query_one_raw(stmt(
+                "SELECT payload, revision, status, coordinator_repository_id, submitted_at FROM canonical_changesets WHERE changeset_id = $1 ORDER BY revision DESC LIMIT 1",
+                vec![changeset_id.into()],
+            ))
+            .await
+            .map_err(OrkiaError::internal)?
+            .ok_or(OrkiaError::NotFound)?;
+        let coordinator: Uuid = get(&row, "coordinator_repository_id")?;
+        if let Some(viewer_id) = viewer_id {
+            self.authorize_repository(viewer_id, coordinator).await?;
+        }
+        Ok(json!({
+            "changeset_id": changeset_id,
+            "revision": get::<i32>(&row, "revision")?,
+            "status": get::<String>(&row, "status")?,
+            "coordinator_repository_id": coordinator,
+            "submitted_at": get::<chrono::DateTime<Utc>>(&row, "submitted_at")?,
+            "payload": get::<Value>(&row, "payload")?,
+        }))
+    }
+
+    async fn repository_canonical_changesets(
+        &self,
+        viewer_id: Option<Uuid>,
+        repository_id: Uuid,
+    ) -> Result<Value> {
+        if let Some(viewer_id) = viewer_id {
+            self.authorize_repository(viewer_id, repository_id).await?;
+        }
+        let rows = self
+            .db
+            .query_all_raw(stmt(
+                "SELECT DISTINCT ON (changeset_id) changeset_id, revision, status, coordinator_repository_id, submitted_at, payload FROM canonical_changesets WHERE coordinator_repository_id = $1 ORDER BY changeset_id, revision DESC",
+                vec![repository_id.into()],
+            ))
+            .await
+            .map_err(OrkiaError::internal)?;
+        let mut values = rows
+            .into_iter()
+            .map(|row| {
+                Ok(json!({
+                    "changeset_id": get::<Uuid>(&row, "changeset_id")?,
+                    "revision": get::<i32>(&row, "revision")?,
+                    "status": get::<String>(&row, "status")?,
+                    "coordinator_repository_id": get::<Uuid>(&row, "coordinator_repository_id")?,
+                    "submitted_at": get::<chrono::DateTime<Utc>>(&row, "submitted_at")?,
+                    "payload": get::<Value>(&row, "payload")?,
+                }))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        values.sort_by(|a, b| {
+            b.get("submitted_at")
+                .and_then(Value::as_str)
+                .cmp(&a.get("submitted_at").and_then(Value::as_str))
+        });
+        Ok(Value::Array(values))
+    }
+
     async fn repository_analysis(&self, viewer_id: Uuid, repository_id: Uuid) -> Result<Value> {
         self.authorize_repository(viewer_id, repository_id).await?;
         let row = self.db.query_one_raw(stmt(
@@ -2097,6 +2272,60 @@ SELECT jsonb_build_object(
 FROM users u
 WHERE u.id = $1
 "#;
+
+fn verify_changeset_submission(submission: &ChangeSetSubmission) -> Result<(Value, String)> {
+    if submission.wire_version != 1 {
+        return Err(OrkiaError::Validation(format!(
+            "unsupported ChangeSet wire version {}",
+            submission.wire_version
+        )));
+    }
+    let payload_bytes = STANDARD_NO_PAD
+        .decode(&submission.payload_base64)
+        .or_else(|_| base64::engine::general_purpose::STANDARD.decode(&submission.payload_base64))
+        .map_err(|_| OrkiaError::Validation("payload_base64 is not valid base64".into()))?;
+    let public_key = STANDARD_NO_PAD
+        .decode(&submission.signer.public_key)
+        .or_else(|_| {
+            base64::engine::general_purpose::STANDARD.decode(&submission.signer.public_key)
+        })
+        .map_err(|_| OrkiaError::Validation("signer public key is not valid base64".into()))?;
+    let public_key: [u8; 32] = public_key
+        .try_into()
+        .map_err(|_| OrkiaError::Validation("signer public key must be 32 bytes".into()))?;
+    let signature = STANDARD_NO_PAD
+        .decode(&submission.signature)
+        .or_else(|_| base64::engine::general_purpose::STANDARD.decode(&submission.signature))
+        .map_err(|_| OrkiaError::Validation("signature is not valid base64".into()))?;
+    let signature: [u8; 64] = signature
+        .try_into()
+        .map_err(|_| OrkiaError::Validation("signature must be 64 bytes".into()))?;
+    VerifyingKey::from_bytes(&public_key)
+        .map_err(|_| OrkiaError::Validation("invalid Ed25519 public key".into()))?
+        .verify(&payload_bytes, &Signature::from_bytes(&signature))
+        .map_err(|_| OrkiaError::Validation("ChangeSet signature verification failed".into()))?;
+    let payload: Value = serde_json::from_slice(&payload_bytes)
+        .map_err(|error| OrkiaError::Validation(format!("invalid ChangeSet payload: {error}")))?;
+    let payload_signer = payload
+        .get("signer_id")
+        .and_then(Value::as_str)
+        .ok_or_else(|| OrkiaError::Validation("ChangeSet payload signer_id is required".into()))?;
+    if payload_signer != submission.signer.id.to_string() {
+        return Err(OrkiaError::Validation(
+            "payload signer_id does not match envelope signer".into(),
+        ));
+    }
+    Ok((payload, sha256_hex(&payload_bytes)))
+}
+
+fn payload_uuid(payload: &Value, field: &str) -> Result<Uuid> {
+    payload
+        .get(field)
+        .and_then(Value::as_str)
+        .ok_or_else(|| OrkiaError::Validation(format!("ChangeSet payload {field} is required")))?
+        .parse::<Uuid>()
+        .map_err(|_| OrkiaError::Validation(format!("invalid ChangeSet payload {field}")))
+}
 
 const REPOSITORY_JSON_SELECT: &str = r#"SELECT jsonb_build_object(
   'id', r.id, 'namespace', n.slug, 'slug', r.slug, 'display_name', r.display_name,
