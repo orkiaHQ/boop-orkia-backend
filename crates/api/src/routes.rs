@@ -112,6 +112,21 @@ async fn version() -> Json<Value> {
     }))
 }
 
+#[cfg(test)]
+mod version_tests {
+    use super::version;
+    use axum::Json;
+    use serde_json::Value;
+
+    #[tokio::test]
+    async fn publishes_runtime_and_wire_versions() {
+        let Json(value): Json<Value> = version().await;
+        assert_eq!(value["service"], "orkia");
+        assert_eq!(value["api_version"], env!("CARGO_PKG_VERSION"));
+        assert_eq!(value["changeset_wire_version"], 1);
+    }
+}
+
 async fn ready(State(state): State<ApiState>) -> Result<StatusCode, ApiError> {
     state.service.store().health().await?;
     state
