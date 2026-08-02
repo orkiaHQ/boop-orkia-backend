@@ -44,6 +44,7 @@ pub fn router(state: ApiState) -> Router {
     Router::new()
         .route("/health/live", get(live))
         .route("/health/ready", get(ready))
+        .route("/version", get(version))
         .route("/graphql", get(graphql::graphiql).post(graphql::handler))
         .route("/graphql/schema", get(graphql::schema_sdl))
         .route("/api/openapi.json", get(openapi))
@@ -100,6 +101,15 @@ pub fn router(state: ApiState) -> Router {
 
 async fn live() -> StatusCode {
     StatusCode::NO_CONTENT
+}
+
+/// Machine-readable runtime and ChangeSet wire compatibility contract.
+async fn version() -> Json<Value> {
+    Json(json!({
+        "service": "orkia",
+        "api_version": env!("CARGO_PKG_VERSION"),
+        "changeset_wire_version": 1,
+    }))
 }
 
 async fn ready(State(state): State<ApiState>) -> Result<StatusCode, ApiError> {

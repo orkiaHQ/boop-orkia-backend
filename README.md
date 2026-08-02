@@ -21,6 +21,7 @@ zsh scripts/dev-stack.zsh
 ```
 
 The API listens on `http://127.0.0.1:8080`. GraphQL and GraphiQL are available at `/graphql`.
+`GET /version` publishes the API package version and ChangeSet wire version.
 
 Configure a GitHub App with repository metadata, issues, pull requests, discussions, checks and administration read access, plus checks write access. OAuth user tokens are used for human-attributed writes; installation tokens are used for imports, reconciliation and Orkia gate checks.
 
