@@ -13,8 +13,8 @@ use futures_util::StreamExt;
 use hmac::{Hmac, KeyInit, Mac};
 use orkia_application::OrkiaService;
 use orkia_domain::{
-    ApproveGate, CreateComment, CreateGatePolicy, CreateGateRun, CreateIssue, CreateVouch,
-    OrkiaError, ResolveConflict, UpdateInboxItem, Viewer, WebhookEnvelope,
+    ApproveGate, ChangeSetSubmission, CreateComment, CreateGatePolicy, CreateGateRun, CreateIssue,
+    CreateVouch, OrkiaError, ResolveConflict, UpdateInboxItem, Viewer, WebhookEnvelope,
 };
 use orkia_infrastructure::{GithubClient, Settings, crypto};
 use serde::Deserialize;
@@ -65,6 +65,8 @@ pub fn router(state: ApiState) -> Router {
             get(repository_operations),
         )
         .route("/api/v1/repositories/{id}/sync", post(sync_repository))
+        .route("/api/v1/changesets", post(submit_changeset))
+        .route("/api/v1/changesets/{id}", get(canonical_changeset))
         .route("/api/v1/repositories/{id}/conflicts", get(conflicts))
         .route("/api/v1/conflicts/{id}/resolve", post(resolve_conflict))
         .route("/api/v1/repositories/{id}/issues", post(create_issue))
@@ -455,6 +457,48 @@ async fn repository_operations(
     ))
 }
 
+async fn submit_changeset(
+    State(state): State<ApiState>,
+    jar: CookieJar,
+    headers: HeaderMap,
+    Json(submission): Json<ChangeSetSubmission>,
+) -> Result<(StatusCode, Json<Value>), ApiError> {
+    let viewer_id = authenticated_viewer_id(&state, &jar, &headers).await?;
+    let result = state
+        .service
+        .store()
+        .submit_changeset(viewer_id, submission)
+        .await?;
+    let idempotent = result
+        .get("idempotent")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    Ok((
+        if idempotent {
+            StatusCode::OK
+        } else {
+            StatusCode::ACCEPTED
+        },
+        Json(result),
+    ))
+}
+
+async fn canonical_changeset(
+    State(state): State<ApiState>,
+    jar: CookieJar,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+) -> Result<Json<Value>, ApiError> {
+    let viewer_id = authenticated_viewer_id(&state, &jar, &headers).await?;
+    Ok(Json(
+        state
+            .service
+            .store()
+            .canonical_changeset(viewer_id, id)
+            .await?,
+    ))
+}
+
 #[utoipa::path(post, path = "/api/v1/repositories/{id}/sync", params(("id" = Uuid, Path)), responses((status = 202), (status = 404)))]
 async fn sync_repository(
     State(state): State<ApiState>,
@@ -696,6 +740,23 @@ async fn viewer(state: &ApiState, jar: &CookieJar) -> Result<Viewer, ApiError> {
         .viewer_for_session(&crypto::sha256_hex(cookie.value()))
         .await?
         .ok_or(ApiError(OrkiaError::Unauthorized))
+}
+
+async fn authenticated_viewer_id(
+    state: &ApiState,
+    jar: &CookieJar,
+    headers: &HeaderMap,
+) -> Result<Option<Uuid>, ApiError> {
+    if let Ok(expected) = std::env::var("ORKIA_SERVICE_TOKEN")
+        && !expected.is_empty()
+        && headers
+            .get(header::AUTHORIZATION)
+            .and_then(|value| value.to_str().ok())
+            .is_some_and(|value| value == format!("Bearer {expected}"))
+    {
+        return Ok(None);
+    }
+    Ok(Some(viewer(state, jar).await?.id))
 }
 
 fn idempotency_key(headers: &HeaderMap) -> Result<&str, ApiError> {

@@ -53,6 +53,7 @@ async-trait = "0.1"
 axum = { version = "0.8.9", features = ["macros"] }
 axum-extra = { version = "0.12.6", features = ["cookie"] }
 base64 = "0.23.0"
+ed25519-dalek = { version = "2.1", features = ["alloc"] }
 chacha20poly1305 = "0.11.0"
 chrono = { version = "0.4", features = ["serde"] }
 config = "0.15.25"
@@ -63,7 +64,7 @@ jsonwebtoken = { version = "11.0.0", features = ["rust_crypto"] }
 rand = "0.10.2"
 rayon = "1"
 regex = "1"
-reqwest = { version = "0.13.4", default-features = false, features = ["json", "rustls"] }
+reqwest = { version = "0.13.4", default-features = false, features = ["json", "rustls", "blocking"] }
 sea-orm = { version = "2.0.0", features = ["sqlx-postgres", "runtime-tokio-rustls", "macros", "with-chrono", "with-json", "with-uuid"] }
 sea-orm-migration = { version = "2.0.0", features = ["sqlx-postgres", "runtime-tokio-rustls", "with-chrono", "with-json", "with-uuid"] }
 serde = { version = "1", features = ["derive"] }
